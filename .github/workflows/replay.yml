@@ -1,0 +1,30 @@
+name: Historical PyTorch PR replay
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  replay:
+    name: Replay downstream PR ${{ matrix.pr }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: [38, 41, 48, 54, 55]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: HYGON-AI/quality-gate
+          ref: 968a4209bfebf42ac9fe953195e8ec2119e569b4
+          path: engine
+          persist-credentials: false
+      - run: python3 -m pip install --user PyYAML==6.0.3 --break-system-packages
+      - name: Replay native findings and compare evidence
+        env:
+          PYTHONPATH: ${{ github.workspace }}/engine/src
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ matrix.pr }}
+        run: python3 replay.py "$PR_NUMBER"
