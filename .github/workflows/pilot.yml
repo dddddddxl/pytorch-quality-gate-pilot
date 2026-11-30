@@ -1,0 +1,49 @@
+name: PyTorch provenance pilot
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+permissions:
+  contents: read
+jobs:
+  provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Trusted pilot from base
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: pilot
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Downstream PR (data only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: subject
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Original pinned HYGON gate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: HYGON-AI/quality-gate
+          ref: 968a4209bfebf42ac9fe953195e8ec2119e569b4
+          path: engine
+          persist-credentials: false
+      - run: python3 -m pip install --user PyYAML==6.0.3 --break-system-packages
+      - name: Check new-file provenance
+        working-directory: pilot
+        env:
+          PYTHONPATH: ${{ github.workspace }}/engine/src
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: python3 pilot.py ../subject "$BASE" "$HEAD" "$BODY" ../engine/policies
+      - name: Show audit evidence
+        if: always()
+        working-directory: pilot
+        run: |
+          if test -s pilot-report.json; then
+            python3 -c 'import json; r=json.load(open("pilot-report.json")); print("Original findings:",r["original_count"],"| Verified upstream:",len(r["verified_upstream"]),"| Remaining:",len(r["remaining_findings"])); [print(x["url"]) for x in r["verified_upstream"]]' >> "$GITHUB_STEP_SUMMARY"
+          fi
