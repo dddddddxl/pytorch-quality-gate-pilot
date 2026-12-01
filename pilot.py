@@ -134,12 +134,16 @@ def main():
         except Unverified as e:
             notes.add(str(e))
     kept, proved, warnings = evaluate(original, added, sources, up.entry)
-    report = {"base": base, "head": head, "original_count": len(original),
+    from amd_review import apply
+    sensitive, sensitive_status = apply(repo, scope, load_policy(Path(policy), "HYGON-AI/pytorch-das"),
+                                        up, sources, bool(notes))
+    kept += sensitive
+    report = {"base": base, "head": head, "original_count": len(original), "sensitive_scan": sensitive_status,
               "verified_upstream": proved, "remaining_findings": kept, "warnings": sorted(notes | warnings)}
     output = json.dumps(report, ensure_ascii=False, indent=2)
     print(output)
     Path("pilot-report.json").write_text(output, encoding="utf-8")
-    return int(any(f["level"] == "blocker" for f in kept))
+    return int(sensitive_status["state"] == "failed" or any(f["level"] == "blocker" for f in kept))
 
 
 if __name__ == "__main__":

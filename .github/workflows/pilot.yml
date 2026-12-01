@@ -31,6 +31,9 @@ jobs:
           path: engine
           persist-credentials: false
       - run: python3 -m pip install --user PyYAML==6.0.3 --break-system-packages
+      - name: Verify trusted pilot regressions
+        working-directory: pilot
+        run: python3 -m unittest -v test_pilot test_amd_review
       - name: Check new-file provenance
         working-directory: pilot
         env:
